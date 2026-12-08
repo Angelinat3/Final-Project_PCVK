@@ -55,9 +55,9 @@
         <div class="page-header">
           <div>
             <h1 class="page-title">Take or Upload Dish Photo</h1>
-            <p class="page-subtitle">Use your camera or pick an image of Nasi Goreng, Sate Ayam, or Soto Ayam.</p>
+            <p class="page-subtitle">Capture with your camera or choose an image of Nasi Goreng, Sate Ayam, or Soto Ayam.</p>
           </div>
-          <span class="pill-badge" id="apiBadge">Backend Ready</span>
+          <span class="pill-badge" id="apiBadge">Checking API...</span>
         </div>
 
         <div class="upload-layout">
@@ -68,10 +68,24 @@
             </div>
 
             <div class="dropzone">
-              <p>Open camera or choose an image</p>
-              <small>Select Camera to snap a photo, or Files/Gallery to pick an existing image</small>
-              <input id="foodInput" type="file" accept="image/*" />
+              <p>Take a photo or choose from gallery</p>
+              <small>Tap Choose File for camera/gallery, or use Open Camera for live preview</small>
+              <input id="foodInput" type="file" accept="image/*" capture="environment" />
+              <div style="display: flex; gap: 8px; justify-content: center; margin-top: 12px; flex-wrap: wrap;">
+                <button id="openCamBtn" class="btn-light" type="button">Open Camera</button>
+                <button id="snapBtn" class="btn-dark" type="button" style="display: none;">Capture Photo</button>
+                <button id="closeCamBtn" class="btn-light" type="button" style="display: none;">Stop Camera</button>
+              </div>
             </div>
+
+            <video
+              id="cameraVideo"
+              class="preview-box"
+              autoplay
+              playsinline
+              style="display: none;"
+            ></video>
+            <canvas id="captureCanvas" style="display: none;"></canvas>
 
             <div class="preview-meta">
               <span id="fileNameLabel">No file chosen</span>
@@ -99,7 +113,7 @@
             <div id="emptyPreview" class="empty-state" style="padding: 36px 14px;">
               <div class="empty-icon"></div>
               <h3>No photo selected yet</h3>
-              <p>Capture a dish with your camera or select a photo from your device to preview it.</p>
+              <p>Select or capture a dish photo to preview it before sending to the model.</p>
             </div>
           </section>
         </div>
@@ -108,7 +122,7 @@
           <div class="sample-bar">
             <div>
               <div class="step-title">Quick Test Presets</div>
-              <div class="step-desc">Select a preset label if your helper function supports it.</div>
+              <div class="step-desc">Optional helper trigger if your `data.js` defines `applySample`.</div>
             </div>
             <div class="sample-buttons">
               <button class="btn-light" type="button" data-sample="nasi-goreng">Nasi Goreng</button>
@@ -136,7 +150,7 @@
   <script src="data.js"></script>
   <script>
     const API_URL =
-      typeof API_BASE_URL !== "undefined"
+      typeof API_BASE_URL !== "undefined" && API_BASE_URL
         ? API_BASE_URL
         : `${window.location.protocol}//${window.location.hostname}:5000`;
 
@@ -146,6 +160,12 @@
     }
 
     const foodInput = document.getElementById("foodInput");
+    const openCamBtn = document.getElementById("openCamBtn");
+    const snapBtn = document.getElementById("snapBtn");
+    const closeCamBtn = document.getElementById("closeCamBtn");
+    const cameraVideo = document.getElementById("cameraVideo");
+    const captureCanvas = document.getElementById("captureCanvas");
+
     const previewImg = document.getElementById("previewImg");
     const emptyPreview = document.getElementById("emptyPreview");
     const fileNameLabel = document.getElementById("fileNameLabel");
@@ -156,29 +176,125 @@
     const predictionOutput = document.getElementById("predictionOutput");
 
     let selectedFile = null;
+    let currentPreviewUrl = null;
+    let cameraStream = null;
 
-    foodInput.addEventListener("change", () => {
-      const file = foodInput.files[0];
+    function stopCameraStream() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach((track) => track.stop());
+        cameraStream = null;
+      }
+      cameraVideo.style.display = "none";
+      snapBtn.style.display = "none";
+      closeCamBtn.style.display = "none";
+    }
+
+    function setPreviewFile(file, statusMessage, noteMessage) {
+      if (currentPreviewUrl) {
+        URL.revokeObjectURL(currentPreviewUrl);
+        currentPreviewUrl = null;
+      }
+
       selectedFile = file || null;
       confidenceBadge.textContent = "Ready";
 
       if (!selectedFile) {
+        previewImg.removeAttribute("src");
         previewImg.style.display = "none";
         emptyPreview.style.display = "block";
         fileNameLabel.textContent = "No file chosen";
         fileSizeLabel.textContent = "—";
-        statusText.textContent = "Waiting for image";
-        predictionOutput.innerHTML = `<p class="disclaimer">No image selected.</p>`;
+        statusText.textContent = statusMessage || "Waiting for image";
+        predictionOutput.innerHTML = `<p class="disclaimer">${noteMessage || "No image selected."}</p>`;
         return;
       }
 
-      previewImg.src = URL.createObjectURL(selectedFile);
+      currentPreviewUrl = URL.createObjectURL(selectedFile);
+      previewImg.src = currentPreviewUrl;
       previewImg.style.display = "block";
       emptyPreview.style.display = "none";
       fileNameLabel.textContent = selectedFile.name;
       fileSizeLabel.textContent = `${(selectedFile.size / 1024).toFixed(1)} KB`;
-      statusText.textContent = "Image loaded";
-      predictionOutput.innerHTML = `<p class="disclaimer">Ready to analyze: <strong>${selectedFile.name}</strong></p>`;
+      statusText.textContent = statusMessage || "Image loaded";
+      predictionOutput.innerHTML =
+        `<p class="disclaimer">${noteMessage || `Ready to analyze: <strong>${selectedFile.name}</strong>`}</p>`;
+    }
+
+    foodInput.addEventListener("change", () => {
+      stopCameraStream();
+      const file = foodInput.files && foodInput.files[0] ? foodInput.files[0] : null;
+      if (!file) {
+        setPreviewFile(null, "Waiting for image", "No image selected.");
+        return;
+      }
+      setPreviewFile(
+        file,
+        "Image loaded",
+        `Ready to analyze: <strong>${file.name}</strong>`
+      );
+    });
+
+    openCamBtn.addEventListener("click", async () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        statusText.textContent = "Live camera blocked on HTTP";
+        predictionOutput.innerHTML =
+          `<p class="disclaimer">Browser blocked live camera stream on non-HTTPS local Wi-Fi. Use Choose File above instead.</p>`;
+        return;
+      }
+
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false,
+        });
+        cameraVideo.srcObject = cameraStream;
+        cameraVideo.style.display = "block";
+        emptyPreview.style.display = "none";
+        previewImg.style.display = "none";
+        snapBtn.style.display = "inline-flex";
+        closeCamBtn.style.display = "inline-flex";
+        statusText.textContent = "Camera active";
+      } catch (err) {
+        statusText.textContent = "Camera unavailable";
+        predictionOutput.innerHTML =
+          `<p class="disclaimer">Cannot start live camera (${err.message}). If you open via HTTP IP, use Choose File instead.</p>`;
+      }
+    });
+
+    snapBtn.addEventListener("click", () => {
+      if (!cameraStream) return;
+
+      const width = cameraVideo.videoWidth || 640;
+      const height = cameraVideo.videoHeight || 480;
+      captureCanvas.width = width;
+      captureCanvas.height = height;
+
+      const ctx = captureCanvas.getContext("2d");
+      ctx.drawImage(cameraVideo, 0, 0, width, height);
+
+      captureCanvas.toBlob((blob) => {
+        if (!blob) return;
+        const capturedFile = new File([blob], `nutrisnap-${Date.now()}.jpg`, {
+          type: "image/jpeg",
+        });
+        stopCameraStream();
+        setPreviewFile(
+          capturedFile,
+          "Photo captured",
+          `Ready to analyze captured photo: <strong>${capturedFile.name}</strong>`
+        );
+      }, "image/jpeg", 0.9);
+    });
+
+    closeCamBtn.addEventListener("click", () => {
+      stopCameraStream();
+      if (!selectedFile) {
+        emptyPreview.style.display = "block";
+        statusText.textContent = "Waiting for image";
+      } else {
+        previewImg.style.display = "block";
+        statusText.textContent = "Image loaded";
+      }
     });
 
     predictBtn.addEventListener("click", async () => {
@@ -211,7 +327,10 @@
         }
 
         const dishName = data.dish ?? "Unknown Dish";
-        const confVal = data.confidence !== undefined ? `${data.confidence}%` : "N/A";
+        const rawConfidence = Number(data.confidence);
+        const confVal = Number.isFinite(rawConfidence) ? `${rawConfidence}%` : "N/A";
+        const barWidth = Number.isFinite(rawConfidence) ? Math.min(100, Math.max(0, rawConfidence)) : 0;
+
         const calories = data.nutrition?.calories ?? data.calories ?? "—";
         const protein = data.nutrition?.protein ?? data.protein ?? "—";
         const carbs = data.nutrition?.carbs ?? data.carbs ?? "—";
@@ -225,7 +344,7 @@
               <h3 class="dish-name" style="font-size: 18px;">${dishName}</h3>
               <p class="dish-desc">Predicted via classical computer vision pipeline.</p>
               <div class="progress-track">
-                <div class="progress-fill" style="width: ${Math.min(100, Math.max(0, Number(data.confidence) || 0))}%;"></div>
+                <div class="progress-fill" style="width: ${barWidth}%;"></div>
               </div>
               <div class="chips">
                 <span class="chip">Dish: ${dishName}</span>
