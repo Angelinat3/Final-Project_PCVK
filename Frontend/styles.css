@@ -651,3 +651,69 @@ th {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ==============================
+   CAMERA PANEL
+================================ */
+
+.camera-panel {
+    margin-top: 14px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-muted);
+}
+
+.camera-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+#camera-video,
+#captured-preview {
+    display: block;
+    width: 100%;
+    max-height: 360px;
+    object-fit: contain;
+    background: #111827;
+    border-radius: var(--radius-md);
+}
+
+#camera-video {
+    aspect-ratio: 4 / 3;
+}
+
+#captured-preview {
+    margin-bottom: 12px;
+}
+
+.camera-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.camera-actions button {
+    flex: 1;
+}
+
+/* Pastikan elemen tersembunyi tidak ikut ditampilkan */
+.camera-panel[hidden],
+#live-camera-container[hidden],
+#captured-container[hidden] {
+    display: none !important;
+}
+
+/* Tampilan pada layar kecil */
+@media (max-width: 480px) {
+    .camera-panel {
+        padding: 10px;
+    }
+
+    .camera-actions {
+        flex-direction: column;
+    }
+}
