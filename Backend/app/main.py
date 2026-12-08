@@ -1,6 +1,8 @@
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
+from app.config import FRONTEND_ORIGINS
 from app.presentation.routes.prediction_routes import router as prediction_router
 
 app = FastAPI(
@@ -9,6 +11,13 @@ app = FastAPI(
     version="1.0.0"
 )
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=FRONTEND_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "Accept"]
+)
 
 app.include_router(prediction_router)
 

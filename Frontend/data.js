@@ -109,3 +109,61 @@ function addHistoryItem(dish) {
   });
   localStorage.setItem("nutrisnap_history", JSON.stringify(history));
 }
+
+
+const NUTRISNAP_DB = "nutrisnap_db";
+const NUTRISNAP_STORE = "uploaded_images";
+
+function openNutriSnapDB() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(NUTRISNAP_DB, 1);
+
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(NUTRISNAP_STORE)) {
+        db.createObjectStore(NUTRISNAP_STORE);
+      }
+    };
+
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function saveUploadedImage(file) {
+  const db = await openNutriSnapDB();
+
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(NUTRISNAP_STORE, "readwrite");
+    transaction.objectStore(NUTRISNAP_STORE).put(file, "latest");
+
+    transaction.oncomplete = () => {
+      db.close();
+      resolve();
+    };
+
+    transaction.onerror = () => {
+      db.close();
+      reject(transaction.error);
+    };
+  });
+}
+
+async function getUploadedImage() {
+  const db = await openNutriSnapDB();
+
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(NUTRISNAP_STORE, "readonly");
+    const request = transaction.objectStore(NUTRISNAP_STORE).get("latest");
+
+    request.onsuccess = () => {
+      db.close();
+      resolve(request.result || null);
+    };
+
+    request.onerror = () => {
+      db.close();
+      reject(request.error);
+    };
+  });
+}

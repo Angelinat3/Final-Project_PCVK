@@ -95,11 +95,6 @@
             <div class="section-title" style="font-size:13px;">Belum punya foto? Coba contoh.</div>
             <p class="section-note">Pilih salah satu dari 3 masakan yang didukung.</p>
           </div>
-          <div class="sample-buttons">
-            <button type="button" class="btn-light selected" data-dish="sate-ayam">Sate Ayam</button>
-            <button type="button" class="btn-light" data-dish="soto-ayam">Soto Ayam</button>
-            <button type="button" class="btn-light" data-dish="nasi-goreng">Nasi Goreng</button>
-          </div>
         </div>
       </main>
     </div>
@@ -107,68 +102,134 @@
 
   <script src="data.js"></script>
   <script>
-    let activeDishId = "sate-ayam";
-    let uploadedImage = null;
-    let uploadedName = null;
+    
+const API_URL = "http://127.0.0.1:8000/api/v1/predictions/predict";
 
-    const fileInput = document.getElementById("file-input");
-    const dropzone = document.getElementById("dropzone");
+let uploadedFile = null;
+let uploadedImage = null;
 
-    function applySample(dishId) {
-      activeDishId = dishId;
-      uploadedImage = null;
-      uploadedName = null;
-      const dish = DISHES[dishId];
-      document.getElementById("preview-img").src = dish.image;
-      document.getElementById("preview-name").textContent = dish.fileName;
-      document.getElementById("preview-info").textContent = "Contoh siap diuji";
-      document.querySelectorAll("[data-dish]").forEach((btn) => {
-        btn.classList.toggle("selected", btn.dataset.dish === dishId);
-      });
+const fileInput = document.getElementById("file-input");
+const dropzone = document.getElementById("dropzone");
+const detectBtn = document.getElementById("detect-btn");
+const statusMsg = document.getElementById("status-msg");
+
+function showStatus(message, isError = false) {
+  statusMsg.textContent = message;
+  statusMsg.style.color = isError ? "#dc2626" : "";
+}
+
+function readFile(file) {
+  if (!file) return;
+
+  const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+  if (!allowedTypes.includes(file.type)) {
+    showStatus("Format file harus JPG, PNG, atau WEBP.", true);
+    return;
+  }
+
+  if (file.size > 10 * 1024 * 1024) {
+    showStatus("Ukuran gambar maksimal 10 MB.", true);
+    return;
+  }
+
+  uploadedFile = file;
+  uploadedImage = URL.createObjectURL(file);
+
+  document.getElementById("preview-img").src = uploadedImage;
+  document.getElementById("preview-name").textContent = file.name;
+  document.getElementById("preview-info").textContent =
+    `${(file.size / 1024).toFixed(0)} KB`;
+
+  document.querySelectorAll("[data-dish]").forEach((btn) => {
+    btn.classList.remove("selected");
+  });
+
+  showStatus("Foto siap diproses.");
+}
+
+fileInput.addEventListener("change", (event) => {
+  readFile(event.target.files[0]);
+});
+
+document.getElementById("choose-btn").addEventListener("click", () => {
+  fileInput.click();
+});
+
+document.getElementById("camera-btn").addEventListener("click", () => {
+  fileInput.click();
+});
+
+dropzone.addEventListener("dragover", (event) => {
+  event.preventDefault();
+});
+
+dropzone.addEventListener("drop", (event) => {
+  event.preventDefault();
+  readFile(event.dataTransfer.files[0]);
+});
+
+detectBtn.addEventListener("click", async () => {
+  if (!uploadedFile) {
+    showStatus("Pilih foto makanan terlebih dahulu.", true);
+    return;
+  }
+
+  detectBtn.disabled = true;
+  detectBtn.textContent = "Memproses...";
+  showStatus("Sedang mengirim gambar ke model ML...");
+
+  try {
+    const formData = new FormData();
+    formData.append("file", uploadedFile);
+
+    const response = await fetch(API_URL, {
+      method: "POST",
+      body: formData,
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.detail || "Prediksi gagal.");
     }
 
-    document.querySelectorAll("[data-dish]").forEach((btn) => {
-      btn.addEventListener("click", () => applySample(btn.dataset.dish));
-    });
+    const classToDish = {
+      sate_ayam: "sate-ayam",
+      soto_ayam: "soto-ayam",
+      nasi_goreng: "nasi-goreng",
+    };
 
-    document.getElementById("choose-btn").addEventListener("click", () => fileInput.click());
-    document.getElementById("camera-btn").addEventListener("click", () => fileInput.click());
+    const dishId = classToDish[result.prediction];
 
-    function readFile(file) {
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        uploadedImage = e.target.result;
-        uploadedName = file.name;
-        document.getElementById("preview-img").src = uploadedImage;
-        document.getElementById("preview-name").textContent = file.name;
-        document.getElementById("preview-info").textContent = `${(file.size / 1024).toFixed(0)} KB`;
-        document.querySelectorAll("[data-dish]").forEach((btn) => btn.classList.remove("selected"));
-      };
-      reader.readAsDataURL(file);
+    if (!dishId || !DISHES[dishId]) {
+      throw new Error("Model mengembalikan kelas yang tidak dikenal.");
     }
 
-    fileInput.addEventListener("change", (e) => readFile(e.target.files[0]));
-    dropzone.addEventListener("dragover", (e) => e.preventDefault());
-    dropzone.addEventListener("drop", (e) => {
-      e.preventDefault();
-      readFile(e.dataTransfer.files[0]);
+    await saveUploadedImage(uploadedFile);
+
+    const dish = DISHES[dishId];
+
+    setDetectionState({
+      ...dish,
+      prediction: result.prediction,
+      confidence: result.confidence,
+      class_probabilities: result.class_probabilities,
+      fileName: uploadedFile.name,
     });
 
-    document.getElementById("detect-btn").addEventListener("click", () => {
-      document.getElementById("status-msg").textContent = "Memproses deteksi...";
-      const base = DISHES[activeDishId];
-      const result = {
-        ...base,
-        fileName: uploadedName || base.fileName,
-        image: uploadedImage || base.image
-      };
-      setDetectionState(result);
-      addHistoryItem(base);
-      window.location.href = "description.html";
-    });
+    addHistoryItem(dish);
 
-    applySample("sate-ayam");
+    window.location.href = "description.html";
+
+  } catch (error) {
+    showStatus(error.message, true);
+  } finally {
+    detectBtn.disabled = false;
+    detectBtn.textContent = "Deteksi Masakan →";
+  }
+});
+
   </script>
 </body>
 </html>
