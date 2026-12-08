@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NutriSnap — Take Picture</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div>
+        <div class="brand">
+          <div class="brand-icon"></div>
+          <div>
+            <div class="brand-title">NutriSnap</div>
+            <div class="brand-sub">Food Detection</div>
+          </div>
+        </div>
+        <div class="nav-label">WORKSPACE</div>
+        <nav class="nav-list">
+          <a class="nav-link" href="dashboard.html">Dashboard</a>
+          <a class="nav-link active" href="take-picture.html">Take Picture</a>
+          <a class="nav-link" href="description.html">Description</a>
+          <a class="nav-link" href="profile.html">Profile</a>
+        </nav>
+      </div>
+      <div class="sidebar-bottom">
+        <div class="promo-card">
+          <strong>Dibuat untuk masakan kita.</strong>
+          <p>3 masakan. Satu langkah lebih dekat ke nutrisi seimbang.</p>
+          <span>CV + OCR / Protein focus</span>
+        </div>
+        <a class="user-card" href="profile.html">
+          <div class="user-info">
+            <div class="avatar">AP</div>
+            <div>
+              <div class="user-name">Alya Putri</div>
+              <div class="user-role">Personal workspace</div>
+            </div>
+          </div>
+          <span>&rsaquo;</span>
+        </a>
+      </div>
+    </aside>
+
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="breadcrumb">Workspace / <strong>Take Picture</strong></div>
+        <a class="btn-dark" href="take-picture.html">+ Take Picture</a>
+      </header>
+
+      <main class="content">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Mulai dari satu foto.</h1>
+            <p class="page-subtitle">Unggah atau ambil foto masakanmu. NutriSnap akan membantu mengenalinya.</p>
+          </div>
+          <span class="pill-badge">01 Upload Photo &rarr; 02 CV / OCR &rarr; 03 Nutrition</span>
+        </div>
+
+        <div class="upload-layout">
+          <div class="card">
+            <div class="section-title">Foto masakan</div>
+            <p class="section-note">Pilih satu foto terang dari masakanmu.</p>
+            <div class="dropzone" id="dropzone">
+              <p>Tarik foto ke sini</p>
+              <small>atau pilih foto dari perangkatmu &bull; JPG, PNG, WEBP &bull; Maks. 10 MB</small>
+              <button type="button" class="btn-dark" id="choose-btn">Pilih Foto</button>
+              <input type="file" id="file-input" accept="image/*" hidden />
+            </div>
+            <div class="or-divider">atau</div>
+            <button type="button" class="btn-light" id="camera-btn" style="width:100%;">Buka Kamera</button>
+            <p class="section-note" style="text-align:center; margin-top:8px;">Foto hanya digunakan untuk analisis masakan.</p>
+          </div>
+
+          <div class="card">
+            <div class="section-title">Preview</div>
+            <img id="preview-img" class="preview-box" src="" alt="Preview masakan" />
+            <div class="preview-meta">
+              <span id="preview-name">sate-ayam.jpg</span>
+              <span id="preview-info">Contoh siap diuji</span>
+            </div>
+            <button type="button" class="btn-dark" id="detect-btn" style="width:100%; justify-content:center;">
+              Deteksi Masakan &rarr;
+            </button>
+            <p class="section-note" id="status-msg" style="text-align:center; margin-top:8px;">
+              Hasil akan tampil di halaman Description.
+            </p>
+          </div>
+        </div>
+
+        <div class="card sample-bar">
+          <div>
+            <div class="section-title" style="font-size:13px;">Belum punya foto? Coba contoh.</div>
+            <p class="section-note">Pilih salah satu dari 3 masakan yang didukung.</p>
+          </div>
+          <div class="sample-buttons">
+            <button type="button" class="btn-light selected" data-dish="sate-ayam">Sate Ayam</button>
+            <button type="button" class="btn-light" data-dish="soto-ayam">Soto Ayam</button>
+            <button type="button" class="btn-light" data-dish="nasi-goreng">Nasi Goreng</button>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script>
+    let activeDishId = "sate-ayam";
+    let uploadedImage = null;
+    let uploadedName = null;
+
+    const fileInput = document.getElementById("file-input");
+    const dropzone = document.getElementById("dropzone");
+
+    function applySample(dishId) {
+      activeDishId = dishId;
+      uploadedImage = null;
+      uploadedName = null;
+      const dish = DISHES[dishId];
+      document.getElementById("preview-img").src = dish.image;
+      document.getElementById("preview-name").textContent = dish.fileName;
+      document.getElementById("preview-info").textContent = "Contoh siap diuji";
+      document.querySelectorAll("[data-dish]").forEach((btn) => {
+        btn.classList.toggle("selected", btn.dataset.dish === dishId);
+      });
+    }
+
+    document.querySelectorAll("[data-dish]").forEach((btn) => {
+      btn.addEventListener("click", () => applySample(btn.dataset.dish));
+    });
+
+    document.getElementById("choose-btn").addEventListener("click", () => fileInput.click());
+    document.getElementById("camera-btn").addEventListener("click", () => fileInput.click());
+
+    function readFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        uploadedImage = e.target.result;
+        uploadedName = file.name;
+        document.getElementById("preview-img").src = uploadedImage;
+        document.getElementById("preview-name").textContent = file.name;
+        document.getElementById("preview-info").textContent = `${(file.size / 1024).toFixed(0)} KB`;
+        document.querySelectorAll("[data-dish]").forEach((btn) => btn.classList.remove("selected"));
+      };
+      reader.readAsDataURL(file);
+    }
+
+    fileInput.addEventListener("change", (e) => readFile(e.target.files[0]));
+    dropzone.addEventListener("dragover", (e) => e.preventDefault());
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      readFile(e.dataTransfer.files[0]);
+    });
+
+    document.getElementById("detect-btn").addEventListener("click", () => {
+      document.getElementById("status-msg").textContent = "Memproses deteksi...";
+      const base = DISHES[activeDishId];
+      const result = {
+        ...base,
+        fileName: uploadedName || base.fileName,
+        image: uploadedImage || base.image
+      };
+      setDetectionState(result);
+      addHistoryItem(base);
+      window.location.href = "description.html";
+    });
+
+    applySample("sate-ayam");
+  </script>
+</body>
+</html>

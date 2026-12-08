@@ -1,0 +1,21 @@
+
+# Backend Framework
+fastapi==0.162.5
+uvicorn[standard]==0.54.0
+python-multipart==0.0.32
+pydantic-settings==2.15.0
+python-dotenv==1.2.4
+
+# Image Processing
+opencv-python==5.1.0.95
+Pillow==12.3.0
+numpy==2.5.5
+scikit-image==0.26.0
+
+# Machine Learning
+scikit-learn==1.9.1
+scipy==1.18.1
+joblib==1.6.0
+
+# Testing
+pytest

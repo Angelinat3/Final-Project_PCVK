@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NutriSnap — Description</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div>
+        <div class="brand">
+          <div class="brand-icon"></div>
+          <div>
+            <div class="brand-title">NutriSnap</div>
+            <div class="brand-sub">Food Detection</div>
+          </div>
+        </div>
+        <div class="nav-label">WORKSPACE</div>
+        <nav class="nav-list">
+          <a class="nav-link" href="dashboard.html">Dashboard</a>
+          <a class="nav-link" href="take-picture.html">Take Picture</a>
+          <a class="nav-link active" href="description.html">Description</a>
+          <a class="nav-link" href="profile.html">Profile</a>
+        </nav>
+      </div>
+      <div class="sidebar-bottom">
+        <div class="promo-card">
+          <strong>Dibuat untuk masakan kita.</strong>
+          <p>3 masakan. Satu langkah lebih dekat ke nutrisi seimbang.</p>
+          <span>CV + OCR / Protein focus</span>
+        </div>
+        <a class="user-card" href="profile.html">
+          <div class="user-info">
+            <div class="avatar">AP</div>
+            <div>
+              <div class="user-name">Alya Putri</div>
+              <div class="user-role">Personal workspace</div>
+            </div>
+          </div>
+          <span>&rsaquo;</span>
+        </a>
+      </div>
+    </aside>
+
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="breadcrumb">Workspace / <strong>Description</strong></div>
+        <a class="btn-dark" href="take-picture.html">+ Take Picture</a>
+      </header>
+
+      <main class="content">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Description</h1>
+            <p class="page-subtitle">Kenali masakan, komposisi bahan, dan estimasi nutrisinya dalam satu tempat.</p>
+          </div>
+          <button type="button" class="btn-light" id="new-photo-btn">Ambil Foto Baru</button>
+        </div>
+
+        <div class="card empty-state" id="empty-state">
+          <div class="empty-icon"></div>
+          <h3>No details/picture to detect. Take picture first!</h3>
+          <p>Belum ada foto untuk dianalisis. Mulai dengan mengunggah foto atau gunakan kamera untuk mengenali masakanmu.</p>
+          <a class="btn-dark" href="take-picture.html">+ Take Picture</a>
+          <div class="sample-links">
+            Coba contoh:
+            <button type="button" onclick="loadSample('sate-ayam')">Sate Ayam</button> &bull;
+            <button type="button" onclick="loadSample('soto-ayam')">Soto Ayam</button> &bull;
+            <button type="button" onclick="loadSample('nasi-goreng')">Nasi Goreng</button>
+          </div>
+        </div>
+
+        <div class="detected-grid" id="detected-state" style="display:none;">
+          <div class="card">
+            <img id="det-img" class="detected-photo" src="" alt="Foto masakan" />
+            <div class="preview-meta" style="margin-bottom:4px;">
+              <strong id="det-file" style="color:var(--text-main);"></strong>
+              <span id="det-ocr"></span>
+            </div>
+            <div class="section-note" style="display:flex; justify-content:space-between; padding-top:8px; border-top:1px solid var(--bg-muted);">
+              <span>METODE</span>
+              <strong style="color:var(--text-main);">Computer Vision + OCR</strong>
+            </div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            <div class="card">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <span class="stat-label" style="margin:0;">HASIL DETEKSI</span>
+                <span class="pill-badge" id="det-conf"></span>
+              </div>
+              <h2 id="det-title" style="font-size:20px; margin-bottom:4px;"></h2>
+              <p id="det-desc" class="page-subtitle" style="margin-bottom:12px;"></p>
+              <div class="stat-label">KOMPOSISI BAHAN</div>
+              <div class="chips" id="det-ingredients"></div>
+            </div>
+
+            <div class="card">
+              <div style="display:flex; justify-content:space-between;">
+                <span class="stat-label" style="margin:0;">PROTEIN</span>
+                <span class="section-note" id="det-prot-target"></span>
+              </div>
+              <div style="margin-top:4px;">
+                <strong id="det-prot" style="font-size:22px;"></strong>
+                <span class="section-note" id="det-portion"></span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" id="det-prot-bar"></div>
+              </div>
+              <p class="section-note" id="det-prot-source"></p>
+
+              <div class="macros-grid">
+                <div class="macro-box"><span>Kalori</span><strong id="det-cal"></strong></div>
+                <div class="macro-box"><span>Karbohidrat</span><strong id="det-carb"></strong></div>
+                <div class="macro-box"><span>Lemak</span><strong id="det-fat"></strong></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <strong style="font-size:13px; display:block; margin-bottom:4px;">Lebih dari sekadar nama masakan.</strong>
+              <p class="section-note">
+                Komposisi dan nilai gizi adalah perkiraan dari masakan yang dikenali, bukan pengukuran bahan dari foto.
+              </p>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script>
+    function renderDescription() {
+      const data = getDetectionState();
+      const emptyEl = document.getElementById("empty-state");
+      const detEl = document.getElementById("detected-state");
+
+      if (!data) {
+        emptyEl.style.display = "block";
+        detEl.style.display = "none";
+        return;
+      }
+
+      emptyEl.style.display = "none";
+      detEl.style.display = "grid";
+
+      const pct = Math.min(100, Math.round((data.protein / DAILY_PROTEIN_TARGET) * 100));
+      document.getElementById("det-img").src = data.image;
+      document.getElementById("det-file").textContent = data.fileName;
+      document.getElementById("det-ocr").textContent = data.ocrText;
+      document.getElementById("det-conf").textContent = data.confidence;
+      document.getElementById("det-title").textContent = data.name;
+      document.getElementById("det-desc").textContent = data.desc;
+      document.getElementById("det-prot").textContent = `${data.protein} g`;
+      document.getElementById("det-portion").innerHTML = `per porsi (${data.portionLabel})`;
+      document.getElementById("det-prot-target").textContent = `${pct}% dari target ${DAILY_PROTEIN_TARGET} g`;
+      document.getElementById("det-prot-bar").style.width = `${pct}%`;
+      document.getElementById("det-prot-source").textContent = data.proteinSource;
+      document.getElementById("det-cal").textContent = `${data.calories} kkal`;
+      document.getElementById("det-carb").textContent = `${data.carbs} g`;
+      document.getElementById("det-fat").textContent = `${data.fat} g`;
+      document.getElementById("det-ingredients").innerHTML = data.ingredients
+        .map((i) => `<span class="chip">${i}</span>`)
+        .join("");
+    }
+
+    function loadSample(id) {
+      setDetectionState(DISHES[id]);
+      renderDescription();
+    }
+
+    document.getElementById("new-photo-btn").addEventListener("click", () => {
+      setDetectionState(null);
+      window.location.href = "take-picture.html";
+    });
+
+    renderDescription();
+  </script>
+</body>
+</html>

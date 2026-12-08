@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NutriSnap — Profile</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div>
+        <div class="brand">
+          <div class="brand-icon"></div>
+          <div>
+            <div class="brand-title">NutriSnap</div>
+            <div class="brand-sub">Food Detection</div>
+          </div>
+        </div>
+        <div class="nav-label">WORKSPACE</div>
+        <nav class="nav-list">
+          <a class="nav-link" href="dashboard.html">Dashboard</a>
+          <a class="nav-link" href="take-picture.html">Take Picture</a>
+          <a class="nav-link" href="description.html">Description</a>
+          <a class="nav-link active" href="profile.html">Profile</a>
+        </nav>
+      </div>
+      <div class="sidebar-bottom">
+        <div class="promo-card">
+          <strong>Dibuat untuk masakan kita.</strong>
+          <p>3 masakan. Satu langkah lebih dekat ke nutrisi seimbang.</p>
+          <span>CV + OCR / Protein focus</span>
+        </div>
+        <a class="user-card" href="profile.html">
+          <div class="user-info">
+            <div class="avatar">AP</div>
+            <div>
+              <div class="user-name">Alya Putri</div>
+              <div class="user-role">Personal workspace</div>
+            </div>
+          </div>
+          <span>&rsaquo;</span>
+        </a>
+      </div>
+    </aside>
+
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="breadcrumb">Workspace / <strong>Profile</strong></div>
+        <a class="btn-dark" href="take-picture.html">+ Take Picture</a>
+      </header>
+
+      <main class="content">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Profile</h1>
+            <p class="page-subtitle">Ruang personal untuk target protein dan perjalanan nutrisimu.</p>
+          </div>
+        </div>
+
+        <div class="card profile-top">
+          <div class="profile-left">
+            <div class="avatar avatar-lg">AP</div>
+            <div>
+              <h2 style="font-size:17px;">Alya Putri</h2>
+              <p class="section-note">alya.putri@email.com</p>
+            </div>
+          </div>
+          <span class="pill-badge">Personal workspace</span>
+        </div>
+
+        <div class="profile-two">
+          <div class="card">
+            <div style="display:flex; justify-content:space-between;">
+              <span class="section-title" style="font-size:14px;">Target protein harian</span>
+              <span class="section-note" id="prot-pct"></span>
+            </div>
+            <div style="margin:10px 0 4px;">
+              <strong id="prot-val" style="font-size:22px;"></strong>
+              <span class="section-note">/ 80 g</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="prot-bar"></div>
+            </div>
+            <p class="section-note" id="prot-rem"></p>
+          </div>
+
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <span class="section-title" style="font-size:14px;">Recognition scope</span>
+              <span class="pill-badge">3 masakan aktif</span>
+            </div>
+            <p class="section-note">Fokus pada masakan yang kamu kenal.</p>
+            <div class="chips" style="margin:10px 0;">
+              <span class="chip">Sate Ayam</span>
+              <span class="chip">Soto Ayam</span>
+              <span class="chip">Nasi Goreng</span>
+            </div>
+            <p class="section-note">Dish recognition &bull; Ingredient composition &bull; Protein</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-head" style="margin-bottom:4px;">
+            <div>
+              <h2 class="section-title">Riwayat scan</h2>
+              <p class="section-note">Pantau masakan dan estimasi protein dari foto yang sudah dianalisis.</p>
+            </div>
+            <select id="time-filter" class="btn-light">
+              <option value="all">Semua waktu</option>
+              <option value="Hari ini">Hari ini</option>
+              <option value="Kemarin">Kemarin</option>
+            </select>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Masakan</th>
+                <th>Waktu scan</th>
+                <th>Protein</th>
+                <th>Kalori</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="history-rows"></tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script>
+    const filterEl = document.getElementById("time-filter");
+
+    function renderProfile() {
+      const history = getHistoryState();
+      const filter = filterEl.value;
+      const rows = filter === "all" ? history : history.filter((r) => r.bucket === filter);
+
+      document.getElementById("history-rows").innerHTML = rows
+        .map(
+          (r) => `
+          <tr>
+            <td><strong>${r.dish}</strong></td>
+            <td>${r.time}</td>
+            <td><strong>${r.protein} g</strong></td>
+            <td>${r.calories} kkal</td>
+            <td><span class="status-pill">${r.status}</span></td>
+          </tr>`
+        )
+        .join("");
+
+      const todayProtein = history
+        .filter((r) => r.bucket === "Hari ini")
+        .reduce((sum, r) => sum + r.protein, 0);
+      const pct = Math.min(100, Math.round((todayProtein / DAILY_PROTEIN_TARGET) * 100));
+      const rem = Math.max(0, DAILY_PROTEIN_TARGET - todayProtein);
+
+      document.getElementById("prot-val").textContent = `${todayProtein} g`;
+      document.getElementById("prot-pct").textContent = `${pct}% tercapai`;
+      document.getElementById("prot-bar").style.width = `${pct}%`;
+      document.getElementById("prot-rem").textContent =
+        rem > 0 ? `${rem} g lagi menuju targetmu hari ini.` : "Target protein harian tercapai!";
+    }
+
+    filterEl.addEventListener("change", renderProfile);
+    renderProfile();
+  </script>
+</body>
+</html>
