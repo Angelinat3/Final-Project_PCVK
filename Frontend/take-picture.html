@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NutriSnap — Take Picture</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div>
+        <div class="brand">
+          <div class="brand-icon"></div>
+          <div>
+            <div class="brand-title">NutriSnap</div>
+            <div class="brand-sub">Food Detection</div>
+          </div>
+        </div>
+        <div class="nav-label">WORKSPACE</div>
+        <nav class="nav-list">
+          <a class="nav-link" href="dashboard.html">Dashboard</a>
+          <a class="nav-link active" href="take-picture.html">Take Picture</a>
+          <a class="nav-link" href="description.html">Description</a>
+          <a class="nav-link" href="profile.html">Profile</a>
+        </nav>
+      </div>
+      <div class="sidebar-bottom">
+        <div class="promo-card">
+          <strong>Dibuat untuk masakan kita.</strong>
+          <p>3 masakan. Satu langkah lebih dekat ke nutrisi seimbang.</p>
+          <span>CV + OCR / Protein focus</span>
+        </div>
+        <a class="user-card" href="profile.html">
+          <div class="user-info">
+            <div class="avatar">AP</div>
+            <div>
+              <div class="user-name">Alya Putri</div>
+              <div class="user-role">Personal workspace</div>
+            </div>
+          </div>
+          <span>&rsaquo;</span>
+        </a>
+      </div>
+    </aside>
+
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="breadcrumb">Workspace / <strong>Take Picture</strong></div>
+        <a class="btn-dark" href="take-picture.html">+ Take Picture</a>
+      </header>
+
+      <main class="content">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Mulai dari satu foto.</h1>
+            <p class="page-subtitle">Unggah atau ambil foto masakanmu. NutriSnap akan membantu mengenalinya.</p>
+          </div>
+          <span class="pill-badge">01 Upload Photo &rarr; 02 CV / OCR &rarr; 03 Nutrition</span>
+        </div>
+
+        <div class="upload-layout">
+          <div class="card">
+            <div class="section-title">Foto masakan</div>
+            <p class="section-note">Pilih satu foto terang dari masakanmu.</p>
+            <div class="dropzone" id="dropzone">
+              <p>Tarik foto ke sini</p>
+              <small>atau pilih foto dari perangkatmu &bull; JPG, PNG, WEBP &bull; Maks. 10 MB</small>
+              <button type="button" class="btn-dark" id="choose-btn">Pilih Foto</button>
+              <input type="file" id="file-input" accept="image/*" hidden />
+            </div>
+            <div class="or-divider">atau</div>
+
+
+
+
+<button
+    type="button"
+    class="btn-light"
+    id="camera-btn"
+    style="width:100%;"
+>
+    Buka Kamera
+</button>
+
+<!-- Camera Panel -->
+<div id="camera-panel" class="camera-panel" hidden>
+
+    <div class="camera-header">
+        <div class="section-title">Camera Preview</div>
+        <button
+            type="button"
+            class="btn-light"
+            id="close-camera-btn"
+        >
+            Tutup
+        </button>
+    </div>
+
+    <!-- Live Camera -->
+    <div id="live-camera-container">
+        <video
+            id="camera-video"
+            autoplay
+            playsinline
+            muted
+        ></video>
+
+        <button
+            type="button"
+            class="btn-dark"
+            id="capture-btn"
+            style="width:100%; justify-content:center;"
+        >
+            Ambil Foto
+        </button>
+    </div>
+
+    <!-- Captured Photo -->
+    <div id="captured-container" hidden>
+        <img
+            id="captured-preview"
+            alt="Hasil foto kamera"
+        />
+
+        <div class="camera-actions">
+            <button
+                type="button"
+                class="btn-light"
+                id="retake-btn"
+            >
+                Ambil Ulang
+            </button>
+
+            <button
+                type="button"
+                class="btn-dark"
+                id="use-photo-btn"
+            >
+                Gunakan Foto
+            </button>
+        </div>
+    </div>
+
+    <canvas id="camera-canvas" hidden></canvas>
+
+</div>
+            
+            
+            
+            <p class="section-note" style="text-align:center; margin-top:8px;">Foto hanya digunakan untuk analisis masakan.</p>
+          </div>
+
+          <div class="card">
+            <div class="section-title">Preview</div>
+            <img id="preview-img" class="preview-box" src="" alt="Preview masakan" />
+            <div class="preview-meta">
+              <span id="preview-name">sate-ayam.jpg</span>
+              <span id="preview-info">Contoh siap diuji</span>
+            </div>
+            <button type="button" class="btn-dark" id="detect-btn" style="width:100%; justify-content:center;">
+              Deteksi Masakan &rarr;
+            </button>
+            <p class="section-note" id="status-msg" style="text-align:center; margin-top:8px;">
+              Hasil akan tampil di halaman Description.
+            </p>
+          </div>
+        </div>
+
+        <div class="card sample-bar">
+          <div>
+            <div class="section-title" style="font-size:13px;">Belum punya foto? Coba contoh.</div>
+            <p class="section-note">Pilih salah satu dari 3 masakan yang didukung.</p>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script>
+    
+const API_URL = "http://127.0.0.1:8000/api/v1/predictions/predict";
+
+let uploadedFile = null;
+let uploadedImage = null;
+
+let cameraStream = null;
+let cameraCapturedFile = null;
+
+const cameraBtn = document.getElementById("camera-btn");
+const cameraPanel = document.getElementById("camera-panel");
+const cameraVideo = document.getElementById("camera-video");
+const cameraCanvas = document.getElementById("camera-canvas");
+
+const closeCameraBtn = document.getElementById("close-camera-btn");
+const captureBtn = document.getElementById("capture-btn");
+const retakeBtn = document.getElementById("retake-btn");
+const usePhotoBtn = document.getElementById("use-photo-btn");
+
+const liveCameraContainer = document.getElementById("live-camera-container");
+const capturedContainer = document.getElementById("captured-container");
+const capturedPreview = document.getElementById("captured-preview");
+
+const fileInput = document.getElementById("file-input");
+const dropzone = document.getElementById("dropzone");
+const detectBtn = document.getElementById("detect-btn");
+const statusMsg = document.getElementById("status-msg");
+
+function showStatus(message, isError = false) {
+  statusMsg.textContent = message;
+  statusMsg.style.color = isError ? "#dc2626" : "";
+}
+
+function readFile(file) {
+  if (!file) return;
+
+  const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+  if (!allowedTypes.includes(file.type)) {
+    showStatus("Format file harus JPG, PNG, atau WEBP.", true);
+    return;
+  }
+
+  if (file.size > 10 * 1024 * 1024) {
+    showStatus("Ukuran gambar maksimal 10 MB.", true);
+    return;
+  }
+
+  uploadedFile = file;
+  uploadedImage = URL.createObjectURL(file);
+
+  document.getElementById("preview-img").src = uploadedImage;
+  document.getElementById("preview-name").textContent = file.name;
+  document.getElementById("preview-info").textContent =
+    `${(file.size / 1024).toFixed(0)} KB`;
+
+  document.querySelectorAll("[data-dish]").forEach((btn) => {
+    btn.classList.remove("selected");
+  });
+
+  showStatus("Foto siap diproses.");
+}
+
+// Start camera
+async function startCamera() {
+    try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error(
+                "Browser tidak mendukung akses kamera. Gunakan browser terbaru dan localhost."
+            );
+        }
+
+        // Hentikan stream sebelumnya jika masih aktif
+        stopCamera();
+
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+                facingMode: "environment"
+            },
+            audio: false
+        });
+
+        cameraVideo.srcObject = cameraStream;
+
+        cameraPanel.hidden = false;
+        liveCameraContainer.hidden = false;
+        capturedContainer.hidden = true;
+
+        cameraCapturedFile = null;
+
+        await cameraVideo.play();
+
+        showStatus("Kamera berhasil diaktifkan.");
+
+    } catch (error) {
+        console.error("Camera error:", error);
+
+        let message = "Tidak dapat mengakses kamera.";
+
+        if (error.name === "NotAllowedError") {
+            message = "Izin kamera ditolak. Izinkan akses kamera melalui browser.";
+        } else if (error.name === "NotFoundError") {
+            message = "Kamera tidak ditemukan pada perangkat ini.";
+        } else if (error.name === "NotReadableError") {
+            message = "Kamera sedang digunakan aplikasi lain.";
+        } else if (error.name === "OverconstrainedError") {
+            message = "Kamera belakang tidak tersedia. Coba gunakan kamera default.";
+        } else {
+            message = error.message || message;
+        }
+
+        showStatus(message, true);
+        stopCamera();
+    }
+}
+
+// Stop camera and release device
+function stopCamera() {
+    if (cameraStream) {
+        cameraStream.getTracks().forEach(track => {
+            track.stop();
+        });
+
+        cameraStream = null;
+    }
+
+    cameraVideo.srcObject = null;
+}
+
+// Capture photo from live camera
+async function capturePhoto() {
+    if (!cameraVideo.videoWidth || !cameraVideo.videoHeight) {
+        showStatus("Kamera belum siap. Silakan tunggu sebentar.", true);
+        return;
+    }
+
+    const context = cameraCanvas.getContext("2d");
+
+    cameraCanvas.width = cameraVideo.videoWidth;
+    cameraCanvas.height = cameraVideo.videoHeight;
+
+    context.drawImage(
+        cameraVideo,
+        0,
+        0,
+        cameraCanvas.width,
+        cameraCanvas.height
+    );
+
+    cameraCanvas.toBlob(blob => {
+        if (!blob) {
+            showStatus("Gagal mengambil foto. Silakan coba lagi.", true);
+            return;
+        }
+
+        cameraCapturedFile = new File(
+            [blob],
+            `nutrisnap-camera-${Date.now()}.jpg`,
+            { type: "image/jpeg" }
+        );
+
+        capturedPreview.src = URL.createObjectURL(cameraCapturedFile);
+
+        liveCameraContainer.hidden = true;
+        capturedContainer.hidden = false;
+
+        stopCamera();
+
+        showStatus("Foto berhasil diambil. Periksa hasilnya terlebih dahulu.");
+
+    }, "image/jpeg", 0.92);
+}
+
+fileInput.addEventListener("change", (event) => {
+  readFile(event.target.files[0]);
+});
+
+document.getElementById("choose-btn").addEventListener("click", () => {
+  fileInput.click();
+});
+
+// Open camera
+cameraBtn.addEventListener("click", () => {
+    startCamera();
+});
+
+// Close camera panel
+closeCameraBtn.addEventListener("click", () => {
+    stopCamera();
+
+    cameraPanel.hidden = true;
+    cameraCapturedFile = null;
+
+    showStatus("Kamera ditutup.");
+});
+
+// Capture photo
+captureBtn.addEventListener("click", () => {
+    capturePhoto();
+});
+
+// Retake photo
+retakeBtn.addEventListener("click", () => {
+    startCamera();
+});
+
+// Use captured photo
+// Use captured photo
+usePhotoBtn.addEventListener("click", () => {
+    if (!cameraCapturedFile) {
+        showStatus("Belum ada foto yang diambil.", true);
+        return;
+    }
+
+    // Reuse the existing upload and prediction flow
+    readFile(cameraCapturedFile);
+
+    // Pastikan foto berhasil diterima oleh readFile()
+    if (uploadedFile !== cameraCapturedFile) {
+        return;
+    }
+
+    stopCamera();
+    cameraPanel.hidden = true;
+
+    showStatus("Foto kamera siap diproses.");
+});
+
+dropzone.addEventListener("dragover", (event) => {
+  event.preventDefault();
+});
+
+dropzone.addEventListener("drop", (event) => {
+  event.preventDefault();
+  readFile(event.dataTransfer.files[0]);
+});
+
+detectBtn.addEventListener("click", async () => {
+  if (!uploadedFile) {
+    showStatus("Pilih foto makanan terlebih dahulu.", true);
+    return;
+  }
+
+  detectBtn.disabled = true;
+  detectBtn.textContent = "Memproses...";
+  showStatus("Sedang mengirim gambar ke model ML...");
+
+  try {
+    const formData = new FormData();
+    formData.append("file", uploadedFile);
+
+    const response = await fetch(API_URL, {
+      method: "POST",
+      body: formData,
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.detail || "Prediksi gagal.");
+    }
+
+    const classToDish = {
+      sate_ayam: "sate-ayam",
+      soto_ayam: "soto-ayam",
+      nasi_goreng: "nasi-goreng",
+    };
+
+    const dishId = classToDish[result.prediction];
+
+    if (!dishId || !DISHES[dishId]) {
+      throw new Error("Model mengembalikan kelas yang tidak dikenal.");
+    }
+
+    await saveUploadedImage(uploadedFile);
+
+    const dish = DISHES[dishId];
+
+    setDetectionState({
+      ...dish,
+      prediction: result.prediction,
+      confidence: result.confidence,
+      class_probabilities: result.class_probabilities,
+      fileName: uploadedFile.name,
+    });
+
+    addHistoryItem(dish);
+
+    window.location.href = "description.html";
+
+  } catch (error) {
+    showStatus(error.message, true);
+  } finally {
+    detectBtn.disabled = false;
+    detectBtn.textContent = "Deteksi Masakan →";
+  }
+});
+
+  </script>
+</body>
+</html>

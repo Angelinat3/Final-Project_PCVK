@@ -1,0 +1,33 @@
+{
+    "split": "test",
+    "sample_index": 0,
+    "original_filename": "Nasi Goreng_001.jpg",
+    "relative_path": "test/Nasi Goreng/Nasi Goreng_001.jpg",
+    "label": 0,
+    "class_name": "nasi_goreng",
+    "selected_groups": [
+        "color",
+        "lbp",
+        "glcm",
+        "hog",
+        "hsv3d",
+        "labab",
+        "gabor",
+        "bovw"
+    ],
+    "feature_dimensions": {
+        "color": 38,
+        "lbp": 28,
+        "glcm": 10,
+        "hog": 324,
+        "hsv3d": 128,
+        "labab": 64,
+        "gabor": 24,
+        "bovw": 256
+    },
+    "total_features": 872,
+    "opencv_version": "5.1.0",
+    "numpy_version": "2.5.5",
+    "sklearn_version": "1.9.1",
+    "skimage_version": "0.26.0"
+}

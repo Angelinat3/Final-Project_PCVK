@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NutriSnap — Dashboard</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div>
+        <div class="brand">
+          <div class="brand-icon"></div>
+          <div>
+            <div class="brand-title">NutriSnap</div>
+            <div class="brand-sub">Food Detection</div>
+          </div>
+        </div>
+        <div class="nav-label">WORKSPACE</div>
+        <nav class="nav-list">
+          <a class="nav-link active" href="dashboard.html">Dashboard</a>
+          <a class="nav-link" href="take-picture.html">Take Picture</a>
+          <a class="nav-link" href="description.html">Description</a>
+          <a class="nav-link" href="profile.html">Profile</a>
+        </nav>
+      </div>
+      <div class="sidebar-bottom">
+        <div class="promo-card">
+          <strong>Dibuat untuk masakan kita.</strong>
+          <p>3 masakan. Satu langkah lebih dekat ke nutrisi seimbang.</p>
+          <span>CV + OCR / Protein focus</span>
+        </div>
+        <a class="user-card" href="profile.html">
+          <div class="user-info">
+            <div class="avatar">AP</div>
+            <div>
+              <div class="user-name">Alya Putri</div>
+              <div class="user-role">Personal workspace</div>
+            </div>
+          </div>
+          <span>&rsaquo;</span>
+        </a>
+      </div>
+    </aside>
+
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="breadcrumb">Workspace / <strong>Dashboard</strong></div>
+        <a class="btn-dark" href="take-picture.html">+ Take Picture</a>
+      </header>
+
+      <main class="content">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Kenali masakan. Pahami nutrisinya.</h1>
+            <p class="page-subtitle">Dari satu foto ke komposisi bahan dan estimasi protein masakan Indonesia.</p>
+          </div>
+          <span class="pill-badge">3 masakan didukung</span>
+        </div>
+
+        <div class="card">
+          <div class="section-title">Cara kerja NutriSnap</div>
+          <div class="steps-grid">
+            <div>
+              <div class="step-num">01</div>
+              <div class="step-title">Upload Photo</div>
+              <div class="step-desc">Unggah foto atau gunakan kamera.</div>
+            </div>
+            <div>
+              <div class="step-num">02</div>
+              <div class="step-title">CV / OCR</div>
+              <div class="step-desc">Kenali masakan dan baca detailnya.</div>
+            </div>
+            <div>
+              <div class="step-num">03</div>
+              <div class="step-title">Nutrition</div>
+              <div class="step-desc">Lihat komposisi dan estimasi protein.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="card">
+            <div class="stat-label">CAKUPAN MODEL</div>
+            <div class="stat-value">3 Masakan</div>
+            <div class="stat-sub">Sate, soto, dan nasi goreng</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">DETEKSI DENGAN</div>
+            <div class="stat-value">CV + OCR</div>
+            <div class="stat-sub">Visual dari foto dan informasi teks</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">FOKUS NUTRISI</div>
+            <div class="stat-value">Protein Focus</div>
+            <div class="stat-sub">Lihat estimasi asupan harian</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">BACKBONE SYSTEM</div>
+            <div class="stat-value">Python / API</div>
+            <div class="stat-sub">Siap terhubung ke endpoint deteksi</div>
+          </div>
+        </div>
+
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Masakan yang bisa Aku kenali</h2>
+            <p class="section-note">Tiga favorit harian dengan nutrisi yang lebih mudah dipahami.</p>
+          </div>
+          <span class="section-note">Klik kartu untuk lihat detail</span>
+        </div>
+
+        <div class="dishes-grid" id="dashboard-dishes"></div>
+        <p class="disclaimer">Nutrisi merupakan estimasi. Foto dan pencahayaan dapat memengaruhi hasil.</p>
+      </main>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script>
+    const grid = document.getElementById("dashboard-dishes");
+    grid.innerHTML = Object.values(DISHES)
+      .map(
+        (dish) => `
+        <article class="dish-card" onclick="selectDish('${dish.id}')">
+          <img class="dish-img" src="${dish.image}" alt="${dish.name}" />
+          <div class="dish-body">
+            <div>
+              <div class="dish-name">${dish.name}</div>
+              <p class="dish-desc">${dish.desc}</p>
+            </div>
+            <div class="dish-meta">
+              <span>${dish.portionLabel}</span>
+              <span class="dish-protein">${dish.protein} g protein</span>
+            </div>
+          </div>
+        </article>`
+      )
+      .join("");
+
+    function selectDish(id) {
+      setDetectionState(DISHES[id]);
+      window.location.href = "description.html";
+    }
+  </script>
+</body>
+</html>
