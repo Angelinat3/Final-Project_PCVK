@@ -64,6 +64,12 @@
           <h3>No details/picture to detect. Take picture first!</h3>
           <p>Belum ada foto untuk dianalisis. Mulai dengan mengunggah foto atau gunakan kamera untuk mengenali masakanmu.</p>
           <a class="btn-dark" href="take-picture.html">+ Take Picture</a>
+          <div class="sample-links">
+            Coba contoh:
+            <button type="button" onclick="loadSample('sate-ayam')">Sate Ayam</button> &bull;
+            <button type="button" onclick="loadSample('soto-ayam')">Soto Ayam</button> &bull;
+            <button type="button" onclick="loadSample('nasi-goreng')">Nasi Goreng</button>
+          </div>
         </div>
 
         <div class="detected-grid" id="detected-state" style="display:none;">
@@ -75,7 +81,7 @@
             </div>
             <div class="section-note" style="display:flex; justify-content:space-between; padding-top:8px; border-top:1px solid var(--bg-muted);">
               <span>METODE</span>
-              <strong style="color:var(--text-main);">Machine Learning Classification</strong>
+              <strong style="color:var(--text-main);">Computer Vision + OCR</strong>
             </div>
           </div>
 
@@ -126,85 +132,51 @@
 
   <script src="data.js"></script>
   <script>
-    
-let currentImageUrl = null;
+    function renderDescription() {
+      const data = getDetectionState();
+      const emptyEl = document.getElementById("empty-state");
+      const detEl = document.getElementById("detected-state");
 
-async function renderDescription() {
-  const data = getDetectionState();
-  const emptyEl = document.getElementById("empty-state");
-  const detEl = document.getElementById("detected-state");
+      if (!data) {
+        emptyEl.style.display = "block";
+        detEl.style.display = "none";
+        return;
+      }
 
-  if (!data) {
-    emptyEl.style.display = "block";
-    detEl.style.display = "none";
-    return;
-  }
+      emptyEl.style.display = "none";
+      detEl.style.display = "grid";
 
-  emptyEl.style.display = "none";
-  detEl.style.display = "grid";
+      const pct = Math.min(100, Math.round((data.protein / DAILY_PROTEIN_TARGET) * 100));
+      document.getElementById("det-img").src = data.image;
+      document.getElementById("det-file").textContent = data.fileName;
+      document.getElementById("det-ocr").textContent = data.ocrText;
+      document.getElementById("det-conf").textContent = data.confidence;
+      document.getElementById("det-title").textContent = data.name;
+      document.getElementById("det-desc").textContent = data.desc;
+      document.getElementById("det-prot").textContent = `${data.protein} g`;
+      document.getElementById("det-portion").innerHTML = `per porsi (${data.portionLabel})`;
+      document.getElementById("det-prot-target").textContent = `${pct}% dari target ${DAILY_PROTEIN_TARGET} g`;
+      document.getElementById("det-prot-bar").style.width = `${pct}%`;
+      document.getElementById("det-prot-source").textContent = data.proteinSource;
+      document.getElementById("det-cal").textContent = `${data.calories} kkal`;
+      document.getElementById("det-carb").textContent = `${data.carbs} g`;
+      document.getElementById("det-fat").textContent = `${data.fat} g`;
+      document.getElementById("det-ingredients").innerHTML = data.ingredients
+        .map((i) => `<span class="chip">${i}</span>`)
+        .join("");
+    }
 
-  const imageFile = await getUploadedImage();
+    function loadSample(id) {
+      setDetectionState(DISHES[id]);
+      renderDescription();
+    }
 
-  if (currentImageUrl) {
-    URL.revokeObjectURL(currentImageUrl);
-    currentImageUrl = null;
-  }
+    document.getElementById("new-photo-btn").addEventListener("click", () => {
+      setDetectionState(null);
+      window.location.href = "take-picture.html";
+    });
 
-  if (imageFile) {
-    currentImageUrl = URL.createObjectURL(imageFile);
-    document.getElementById("det-img").src = currentImageUrl;
-  } else {
-    document.getElementById("det-img").src = data.image;
-  }
-
-  const pct = Math.min(
-    100,
-    Math.round((data.protein / DAILY_PROTEIN_TARGET) * 100)
-  );
-
-  document.getElementById("det-file").textContent = data.fileName;
-  document.getElementById("det-ocr").textContent =
-    "Prediksi oleh model ML";
-
-  document.getElementById("det-conf").textContent =
-    data.confidence == null
-      ? "Confidence belum tersedia"
-      : `${(data.confidence * 100).toFixed(1)}%`;
-
-  document.getElementById("det-title").textContent = data.name;
-  document.getElementById("det-desc").textContent = data.desc;
-  document.getElementById("det-prot").textContent = `${data.protein} g`;
-
-  document.getElementById("det-portion").textContent =
-    `per porsi (${data.portionLabel})`;
-
-  document.getElementById("det-prot-target").textContent =
-    `${pct}% dari target ${DAILY_PROTEIN_TARGET} g`;
-
-  document.getElementById("det-prot-bar").style.width = `${pct}%`;
-  document.getElementById("det-prot-source").textContent = data.proteinSource;
-  document.getElementById("det-cal").textContent = `${data.calories} kkal`;
-  document.getElementById("det-carb").textContent = `${data.carbs} g`;
-  document.getElementById("det-fat").textContent = `${data.fat} g`;
-
-  document.getElementById("det-ingredients").innerHTML =
-    data.ingredients.map((item) => {
-      const chip = document.createElement("span");
-      chip.className = "chip";
-      chip.textContent = item;
-      return chip.outerHTML;
-    }).join("");
-}
-
-document.getElementById("new-photo-btn").addEventListener("click", () => {
-  setDetectionState(null);
-  window.location.href = "take-picture.html";
-});
-
-renderDescription().catch((error) => {
-  console.error("Failed to render prediction:", error);
-});
-
+    renderDescription();
   </script>
 </body>
 </html>
