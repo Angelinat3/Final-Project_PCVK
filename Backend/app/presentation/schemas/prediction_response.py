@@ -1,13 +1,17 @@
 
 from pydantic import BaseModel, Field
+from typing import Optional
 
 
 class PredictionResponse(BaseModel):
     success: bool
     prediction: str
-    confidence: float = Field(ge=0, le=1)
-    class_probabilities: dict[str, float] | None = None
-
+    confidence: Optional[float] = Field(
+        default=None,
+        ge=0,
+        le=1
+    )
+    class_probabilities: Optional[dict[str, float]] = None
 """
 Mengapa menggunakan Pydantic?
  - Memvalidasi data response.
