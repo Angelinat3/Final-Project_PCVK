@@ -3,33 +3,134 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NutriSnap — Take or Upload Picture</title>
+  <title>NutriSnap — Take Picture</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header>
-    <nav>
-      <a href="dashboard.html">Dashboard</a>
-      <a href="take-picture.html">Take Picture</a>
-      <a href="description.html">Description</a>
-      <a href="profile.html">Profile</a>
-    </nav>
-    <h1>NutriSnap</h1>
-  </header>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div>
+        <div class="brand">
+          <div class="brand-icon"></div>
+          <div>
+            <div class="brand-title">NutriSnap</div>
+            <div class="brand-sub">Classical CV Classifier</div>
+          </div>
+        </div>
 
-  <main>
-    <section>
-      <label for="foodInput">Choose or capture a food photo:</label>
-      <input id="foodInput" type="file" accept="image/*" />
-      <img id="previewImg" alt="Selected dish preview" style="max-width: 100%; display: none;" />
-      <button id="predictBtn" type="button">Analyze Dish</button>
-    </section>
+        <div class="nav-label">MENU</div>
+        <nav class="nav-list">
+          <a class="nav-link" href="dashboard.html">Dashboard</a>
+          <a class="nav-link active" href="take-picture.html">Take Picture</a>
+          <a class="nav-link" href="description.html">Description</a>
+          <a class="nav-link" href="profile.html">Profile</a>
+        </nav>
+      </div>
 
-    <section id="resultSection" aria-live="polite">
-      <p id="statusText">Select an image of Nasi Goreng, Sate Ayam, or Soto Ayam to begin.</p>
-      <div id="predictionOutput"></div>
-    </section>
-  </main>
+      <div class="sidebar-bottom">
+        <div class="promo-card">
+          <strong>Supported Dishes</strong>
+          <p>Nasi Goreng, Sate Ayam, and Soto Ayam.</p>
+          <span>Local Wi-Fi Ready</span>
+        </div>
+        <a class="user-card" href="profile.html">
+          <div class="user-info">
+            <div class="avatar">NS</div>
+            <div>
+              <div class="user-name">NutriSnap User</div>
+              <div class="user-role">Mobile &amp; Web</div>
+            </div>
+          </div>
+        </a>
+      </div>
+    </aside>
+
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="breadcrumb">NutriSnap / <strong>Take Picture</strong></div>
+        <a class="btn-dark" href="dashboard.html">Dashboard</a>
+      </header>
+
+      <main class="content">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Take or Upload Dish Photo</h1>
+            <p class="page-subtitle">Use your camera or pick an image of Nasi Goreng, Sate Ayam, or Soto Ayam.</p>
+          </div>
+          <span class="pill-badge" id="apiBadge">Backend Ready</span>
+        </div>
+
+        <div class="upload-layout">
+          <section class="card">
+            <div class="section-head">
+              <h2 class="section-title">Camera &amp; Gallery Input</h2>
+              <span class="section-note">JPG / PNG</span>
+            </div>
+
+            <div class="dropzone">
+              <p>Open camera or choose an image</p>
+              <small>Select Camera to snap a photo, or Files/Gallery to pick an existing image</small>
+              <input id="foodInput" type="file" accept="image/*" />
+            </div>
+
+            <div class="preview-meta">
+              <span id="fileNameLabel">No file chosen</span>
+              <span id="fileSizeLabel">—</span>
+            </div>
+
+            <button id="predictBtn" class="btn-dark" type="button" style="width: 100%;">
+              Analyze Dish
+            </button>
+          </section>
+
+          <section class="card">
+            <div class="section-head">
+              <h2 class="section-title">Live Preview</h2>
+              <span class="section-note" id="statusText">Waiting for image</span>
+            </div>
+
+            <img
+              id="previewImg"
+              class="preview-box"
+              alt="Selected dish preview"
+              style="display: none;"
+            />
+
+            <div id="emptyPreview" class="empty-state" style="padding: 36px 14px;">
+              <div class="empty-icon"></div>
+              <h3>No photo selected yet</h3>
+              <p>Capture a dish with your camera or select a photo from your device to preview it.</p>
+            </div>
+          </section>
+        </div>
+
+        <section class="card" style="margin-bottom: 16px;">
+          <div class="sample-bar">
+            <div>
+              <div class="step-title">Quick Test Presets</div>
+              <div class="step-desc">Select a preset label if your helper function supports it.</div>
+            </div>
+            <div class="sample-buttons">
+              <button class="btn-light" type="button" data-sample="nasi-goreng">Nasi Goreng</button>
+              <button class="btn-light" type="button" data-sample="sate-ayam">Sate Ayam</button>
+              <button class="btn-light" type="button" data-sample="soto-ayam">Soto Ayam</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" id="resultSection" aria-live="polite">
+          <div class="section-head">
+            <h2 class="section-title">Prediction &amp; Nutrition</h2>
+            <span class="section-note" id="confidenceBadge">Idle</span>
+          </div>
+
+          <div id="predictionOutput">
+            <p class="disclaimer">Select or capture an image of Nasi Goreng, Sate Ayam, or Soto Ayam to begin.</p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
 
   <!-- Load shared config/data first so API_BASE_URL and helpers are defined -->
   <script src="data.js"></script>
@@ -39,10 +140,19 @@
         ? API_BASE_URL
         : `${window.location.protocol}//${window.location.hostname}:5000`;
 
+    const apiBadge = document.getElementById("apiBadge");
+    if (apiBadge) {
+      apiBadge.textContent = API_URL;
+    }
+
     const foodInput = document.getElementById("foodInput");
     const previewImg = document.getElementById("previewImg");
+    const emptyPreview = document.getElementById("emptyPreview");
+    const fileNameLabel = document.getElementById("fileNameLabel");
+    const fileSizeLabel = document.getElementById("fileSizeLabel");
     const predictBtn = document.getElementById("predictBtn");
     const statusText = document.getElementById("statusText");
+    const confidenceBadge = document.getElementById("confidenceBadge");
     const predictionOutput = document.getElementById("predictionOutput");
 
     let selectedFile = null;
@@ -50,29 +160,39 @@
     foodInput.addEventListener("change", () => {
       const file = foodInput.files[0];
       selectedFile = file || null;
-      predictionOutput.innerHTML = "";
+      confidenceBadge.textContent = "Ready";
 
       if (!selectedFile) {
         previewImg.style.display = "none";
-        statusText.textContent = "No image selected.";
+        emptyPreview.style.display = "block";
+        fileNameLabel.textContent = "No file chosen";
+        fileSizeLabel.textContent = "—";
+        statusText.textContent = "Waiting for image";
+        predictionOutput.innerHTML = `<p class="disclaimer">No image selected.</p>`;
         return;
       }
 
       previewImg.src = URL.createObjectURL(selectedFile);
       previewImg.style.display = "block";
-      statusText.textContent = `Ready to analyze: ${selectedFile.name}`;
+      emptyPreview.style.display = "none";
+      fileNameLabel.textContent = selectedFile.name;
+      fileSizeLabel.textContent = `${(selectedFile.size / 1024).toFixed(1)} KB`;
+      statusText.textContent = "Image loaded";
+      predictionOutput.innerHTML = `<p class="disclaimer">Ready to analyze: <strong>${selectedFile.name}</strong></p>`;
     });
 
     predictBtn.addEventListener("click", async () => {
       if (!selectedFile) {
-        statusText.textContent = "Please select or capture a food photo first.";
+        statusText.textContent = "No image selected";
+        predictionOutput.innerHTML = `<p class="disclaimer">Please capture or select a food photo first.</p>`;
         return;
       }
 
       const formData = new FormData();
       formData.append("image", selectedFile);
 
-      statusText.textContent = "Sending image to backend...";
+      statusText.textContent = "Analyzing...";
+      confidenceBadge.textContent = "Processing";
       predictBtn.disabled = true;
 
       try {
@@ -84,22 +204,68 @@
         const data = await response.json();
 
         if (!response.ok || data.error) {
-          statusText.textContent = data.error || `Request failed (${response.status}).`;
+          statusText.textContent = "Error";
+          confidenceBadge.textContent = "Failed";
+          predictionOutput.innerHTML = `<p class="disclaimer">${data.error || `Request failed (${response.status}).`}</p>`;
           return;
         }
 
-        statusText.textContent = "Prediction complete:";
-        const confidenceText =
-          data.confidence !== undefined ? ` (${data.confidence}% confidence)` : "";
+        const dishName = data.dish ?? "Unknown Dish";
+        const confVal = data.confidence !== undefined ? `${data.confidence}%` : "N/A";
+        const calories = data.nutrition?.calories ?? data.calories ?? "—";
+        const protein = data.nutrition?.protein ?? data.protein ?? "—";
+        const carbs = data.nutrition?.carbs ?? data.carbs ?? "—";
+
+        statusText.textContent = "Prediction complete";
+        confidenceBadge.textContent = `Confidence: ${confVal}`;
+
         predictionOutput.innerHTML = `
-          <h2>${data.dish ?? "Unknown Dish"}${confidenceText}</h2>
-          <pre>${JSON.stringify(data.nutrition ?? data, null, 2)}</pre>
+          <div class="detected-grid">
+            <div>
+              <h3 class="dish-name" style="font-size: 18px;">${dishName}</h3>
+              <p class="dish-desc">Predicted via classical computer vision pipeline.</p>
+              <div class="progress-track">
+                <div class="progress-fill" style="width: ${Math.min(100, Math.max(0, Number(data.confidence) || 0))}%;"></div>
+              </div>
+              <div class="chips">
+                <span class="chip">Dish: ${dishName}</span>
+                <span class="chip">Confidence: ${confVal}</span>
+              </div>
+            </div>
+            <div class="macros-grid">
+              <div class="macro-box">
+                <span>Calories</span>
+                <strong>${calories}</strong>
+              </div>
+              <div class="macro-box">
+                <span>Protein</span>
+                <strong>${protein}</strong>
+              </div>
+              <div class="macro-box">
+                <span>Carbs</span>
+                <strong>${carbs}</strong>
+              </div>
+            </div>
+          </div>
         `;
       } catch (err) {
-        statusText.textContent = `Could not reach backend at ${API_URL}: ${err.message}`;
+        statusText.textContent = "Connection error";
+        confidenceBadge.textContent = "Offline";
+        predictionOutput.innerHTML = `<p class="disclaimer">Could not reach backend at ${API_URL}: ${err.message}</p>`;
       } finally {
         predictBtn.disabled = false;
       }
+    });
+
+    document.querySelectorAll("[data-sample]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-sample");
+        document.querySelectorAll("[data-sample]").forEach((b) => b.classList.remove("selected"));
+        btn.classList.add("selected");
+        if (typeof applySample === "function") {
+          applySample(key);
+        }
+      });
     });
 
     if (typeof applySample === "function") {
