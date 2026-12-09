@@ -1,17 +1,5 @@
 const DAILY_PROTEIN_TARGET = 80;
 
-function makeDishSvg(label, bgHex, accentHex) {
-  const svg = `
-    <svg xmlns="http://www.w3.org/2000/svg" width="600" height="360" viewBox="0 0 600 360">
-      <rect width="600" height="360" fill="${bgHex}"/>
-      <circle cx="300" cy="175" r="115" fill="#ffffff" stroke="#e5e7eb" stroke-width="6"/>
-      <circle cx="300" cy="175" r="82" fill="${accentHex}" fill-opacity="0.16"/>
-      <text x="300" y="170" text-anchor="middle" font-family="sans-serif" font-size="26" font-weight="700" fill="#111827">${label}</text>
-      <text x="300" y="202" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#4b5563">NutriSnap Sample</text>
-    </svg>`;
-  return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
-}
-
 const DISHES = {
   "sate-ayam": {
     id: "sate-ayam",
@@ -27,7 +15,7 @@ const DISHES = {
     ocrText: "OCR: Menu Sate Ayam & Bumbu Kacang",
     proteinSource: "Sumber protein utama: daging ayam dan kacang tanah.",
     ingredients: ["Daging Ayam", "Bumbu Kacang", "Kecap Manis", "Bawang Merah", "Jeruk Limau"],
-    image: makeDishSvg("Sate Ayam", "#fff7ed", "#ea580c")
+    image: "images/sate_ayam.jpg"
   },
   "soto-ayam": {
     id: "soto-ayam",
@@ -43,7 +31,7 @@ const DISHES = {
     ocrText: "OCR: Soto Ayam Kuah Kuning",
     proteinSource: "Sumber protein utama: suwiran ayam dan telur rebus.",
     ingredients: ["Suwiran Ayam", "Kuah Kunyit", "Telur Rebus", "Soun", "Kol & Seledri"],
-    image: makeDishSvg("Soto Ayam", "#fefce8", "#ca8a04")
+    image: "images/soto_ayam.jpg"
   },
   "nasi-goreng": {
     id: "nasi-goreng",
@@ -59,7 +47,7 @@ const DISHES = {
     ocrText: "OCR: Nasi Goreng Spesial",
     proteinSource: "Sumber protein utama: telur orak-arik dan potongan ayam.",
     ingredients: ["Nasi Putih", "Telur", "Suwiran Ayam", "Kecap Manis", "Bawang & Cabai"],
-    image: makeDishSvg("Nasi Goreng", "#fef2f2", "#dc2626")
+    image: "images/nasi_goreng.jpg"
   }
 };
 

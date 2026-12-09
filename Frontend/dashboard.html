@@ -11,7 +11,7 @@
     <aside class="sidebar">
       <div>
         <div class="brand">
-          <div class="brand-icon"></div>
+          <div class="brand-logo"></div>
           <div>
             <div class="brand-title">NutriSnap</div>
             <div class="brand-sub">Food Detection</div>
@@ -29,7 +29,7 @@
         <div class="promo-card">
           <strong>Dibuat untuk masakan kita.</strong>
           <p>3 masakan. Satu langkah lebih dekat ke nutrisi seimbang.</p>
-          <span>CV + OCR / Protein focus</span>
+          <span>Machine Learning Classification / Protein focus</span>
         </div>
         <a class="user-card" href="profile.html">
           <div class="user-info">
@@ -88,7 +88,7 @@
           </div>
           <div class="card">
             <div class="stat-label">DETEKSI DENGAN</div>
-            <div class="stat-value">CV + OCR</div>
+            <div class="stat-value">Machine Learning Classification</div>
             <div class="stat-sub">Visual dari foto dan informasi teks</div>
           </div>
           <div class="card">
@@ -123,8 +123,14 @@
     grid.innerHTML = Object.values(DISHES)
       .map(
         (dish) => `
-        <article class="dish-card" onclick="selectDish('${dish.id}')">
-          <img class="dish-img" src="${dish.image}" alt="${dish.name}" />
+        <article class="dish-card" data-dish-id="${dish.id}" tabindex="0" role="button"
+                 aria-label="Lihat detail ${dish.name}">
+          <div class="dish-image-wrap">
+            <img class="dish-img" src="${dish.image}" alt="Foto ${dish.name}"
+                 loading="lazy" decoding="async"
+                 onerror="this.closest('.dish-image-wrap').classList.add('image-missing'); this.style.display='none';" />
+            <span class="dish-image-fallback" aria-hidden="true">Foto ${dish.name}</span>
+          </div>
           <div class="dish-body">
             <div>
               <div class="dish-name">${dish.name}</div>
@@ -140,9 +146,28 @@
       .join("");
 
     function selectDish(id) {
-      setDetectionState(DISHES[id]);
+      const dish = DISHES[id];
+      if (!dish) return;
+
+      setDetectionState(dish);
       window.location.href = "description.html";
     }
+
+    // Delegasi event menjaga kartu tetap interaktif setelah dirender dari data.js.
+    grid.addEventListener("click", (event) => {
+      const card = event.target.closest("[data-dish-id]");
+      if (card) selectDish(card.dataset.dishId);
+    });
+
+    grid.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+
+      const card = event.target.closest("[data-dish-id]");
+      if (!card) return;
+
+      event.preventDefault();
+      selectDish(card.dataset.dishId);
+    });
   </script>
 </body>
 </html>
