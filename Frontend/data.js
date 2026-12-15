@@ -97,3 +97,75 @@ function addHistoryItem(dish) {
   });
   localStorage.setItem("nutrisnap_history", JSON.stringify(history));
 }
+
+// ==============================
+// Backend integration (FastAPI)
+// ==============================
+const API_BASE_URL = `${window.location.protocol}//${window.location.hostname}:8000`;
+const PREDICTION_ENDPOINT = `${API_BASE_URL}/api/v1/predictions/predict`;
+const API_STATUS_ENDPOINT = `${API_BASE_URL}/api/v1/predictions/status`;
+
+// Separate IndexedDB database keeps uploaded/captured image blobs out of localStorage.
+const NUTRISNAP_IMAGE_DB = "nutrisnap_detection_images";
+const NUTRISNAP_IMAGE_STORE = "images";
+
+function openNutriSnapImageDB() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(NUTRISNAP_IMAGE_DB, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(NUTRISNAP_IMAGE_STORE)) {
+        db.createObjectStore(NUTRISNAP_IMAGE_STORE, { keyPath: "id" });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Unable to open image database."));
+  });
+}
+
+async function saveDetectionImage(id, blob) {
+  const db = await openNutriSnapImageDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(NUTRISNAP_IMAGE_STORE, "readwrite");
+    tx.objectStore(NUTRISNAP_IMAGE_STORE).put({
+      id,
+      blob,
+      savedAt: new Date().toISOString()
+    });
+    tx.oncomplete = () => { db.close(); resolve(id); };
+    tx.onerror = () => { const error = tx.error; db.close(); reject(error); };
+    tx.onabort = () => { const error = tx.error; db.close(); reject(error); };
+  });
+}
+
+async function getDetectionImage(id) {
+  if (!id) return null;
+  const db = await openNutriSnapImageDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(NUTRISNAP_IMAGE_STORE, "readonly");
+    const request = tx.objectStore(NUTRISNAP_IMAGE_STORE).get(id);
+    request.onsuccess = () => {
+      const result = request.result;
+      db.close();
+      resolve(result?.blob || null);
+    };
+    request.onerror = () => { const error = request.error; db.close(); reject(error); };
+  });
+}
+
+function normalizePredictionClass(rawClass) {
+  const value = String(rawClass || "").trim().toLowerCase().replaceAll("-", "_").replaceAll(" ", "_");
+  const classMap = {
+    sate_ayam: "sate-ayam",
+    soto_ayam: "soto-ayam",
+    nasi_goreng: "nasi-goreng"
+  };
+  return classMap[value] || null;
+}
+
+function getApiErrorMessage(payload, fallback) {
+  if (typeof payload?.detail === "string") return payload.detail;
+  if (typeof payload?.error === "string") return payload.error;
+  if (typeof payload?.message === "string") return payload.message;
+  return fallback;
+}

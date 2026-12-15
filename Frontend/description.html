@@ -147,10 +147,30 @@
       detEl.style.display = "grid";
 
       const pct = Math.min(100, Math.round((data.protein / DAILY_PROTEIN_TARGET) * 100));
-      document.getElementById("det-img").src = data.image;
-      document.getElementById("det-file").textContent = data.fileName;
+      const detectedImage = document.getElementById("det-img");
+      if (data.imageId && typeof getDetectionImage === "function") {
+        getDetectionImage(data.imageId)
+          .then((blob) => {
+            if (blob) {
+              const oldUrl = detectedImage.dataset.objectUrl;
+              if (oldUrl) URL.revokeObjectURL(oldUrl);
+              const objectUrl = URL.createObjectURL(blob);
+              detectedImage.src = objectUrl;
+              detectedImage.dataset.objectUrl = objectUrl;
+            } else if (data.image) {
+              detectedImage.src = data.image;
+            }
+          })
+          .catch((error) => {
+            console.error("Unable to load stored detection image:", error);
+            if (data.image) detectedImage.src = data.image;
+          });
+      } else {
+        detectedImage.src = data.image || "";
+      }
+      document.getElementById("det-file").textContent = data.fileName || "Foto makanan";
       document.getElementById("det-ocr").textContent = data.ocrText;
-      document.getElementById("det-conf").textContent = data.confidence;
+      document.getElementById("det-conf").textContent = data.confidence || "Confidence tidak tersedia";
       document.getElementById("det-title").textContent = data.name;
       document.getElementById("det-desc").textContent = data.desc;
       document.getElementById("det-prot").textContent = `${data.protein} g`;

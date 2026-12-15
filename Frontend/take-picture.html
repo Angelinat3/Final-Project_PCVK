@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -54,10 +54,10 @@
       <main class="content">
         <div class="page-header">
           <div>
-            <h1 class="page-title">Take or Upload Dish Photo</h1>
+            <h1 class="page-title">Ambil atau Unggah Foto Makanan</h1>
             <p class="page-subtitle">Capture with your camera or choose an image of Nasi Goreng, Sate Ayam, or Soto Ayam.</p>
           </div>
-          <span class="pill-badge" id="apiBadge">Checking API...</span>
+          <span class="pill-badge" id="apiBadge">Memeriksa API...</span>
         </div>
 
         <div class="upload-layout">
@@ -93,7 +93,7 @@
             </div>
 
             <button id="predictBtn" class="btn-dark" type="button" style="width: 100%;">
-              Analyze Dish
+              Analisis Makanan
             </button>
           </section>
 
@@ -122,7 +122,7 @@
           <div class="sample-bar">
             <div>
               <div class="step-title">Quick Test Presets</div>
-              <div class="step-desc">Optional helper trigger if your `data.js` defines `applySample`.</div>
+              <div class="step-desc">Preset UI (tidak menjalankan prediksi backend).</div>
             </div>
             <div class="sample-buttons">
               <button class="btn-light" type="button" data-sample="nasi-goreng">Nasi Goreng</button>
@@ -149,23 +149,14 @@
   <!-- Load shared config/data first so API_BASE_URL and helpers are defined -->
   <script src="data.js"></script>
   <script>
-    const API_URL =
-      typeof API_BASE_URL !== "undefined" && API_BASE_URL
-        ? API_BASE_URL
-        : `${window.location.protocol}//${window.location.hostname}:5000`;
-
+    const API_URL = API_BASE_URL;
     const apiBadge = document.getElementById("apiBadge");
-    if (apiBadge) {
-      apiBadge.textContent = API_URL;
-    }
-
     const foodInput = document.getElementById("foodInput");
     const openCamBtn = document.getElementById("openCamBtn");
     const snapBtn = document.getElementById("snapBtn");
     const closeCamBtn = document.getElementById("closeCamBtn");
     const cameraVideo = document.getElementById("cameraVideo");
     const captureCanvas = document.getElementById("captureCanvas");
-
     const previewImg = document.getElementById("previewImg");
     const emptyPreview = document.getElementById("emptyPreview");
     const fileNameLabel = document.getElementById("fileNameLabel");
@@ -179,24 +170,49 @@
     let currentPreviewUrl = null;
     let cameraStream = null;
 
+    function showMessage(message, status = "Ready") {
+      statusText.textContent = status;
+      predictionOutput.replaceChildren();
+      const p = document.createElement("p");
+      p.className = "disclaimer";
+      p.textContent = message;
+      predictionOutput.appendChild(p);
+    }
+
+    async function checkApi() {
+      apiBadge.textContent = `API: ${API_URL}`;
+      try {
+        const response = await fetch(API_STATUS_ENDPOINT, { method: "GET" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        apiBadge.textContent = "API Connected";
+        apiBadge.title = API_URL;
+      } catch (error) {
+        apiBadge.textContent = "API Unavailable";
+        apiBadge.title = `${API_URL} — ${error.message}`;
+      }
+    }
+
     function stopCameraStream() {
       if (cameraStream) {
         cameraStream.getTracks().forEach((track) => track.stop());
         cameraStream = null;
       }
+      cameraVideo.srcObject = null;
       cameraVideo.style.display = "none";
       snapBtn.style.display = "none";
       closeCamBtn.style.display = "none";
+      openCamBtn.disabled = false;
     }
 
-    function setPreviewFile(file, statusMessage, noteMessage) {
+    function setPreviewFile(file, statusMessage = "Image loaded") {
       if (currentPreviewUrl) {
         URL.revokeObjectURL(currentPreviewUrl);
         currentPreviewUrl = null;
       }
 
       selectedFile = file || null;
-      confidenceBadge.textContent = "Ready";
+      predictBtn.disabled = !selectedFile;
+      confidenceBadge.textContent = selectedFile ? "Ready" : "Idle";
 
       if (!selectedFile) {
         previewImg.removeAttribute("src");
@@ -204,8 +220,7 @@
         emptyPreview.style.display = "block";
         fileNameLabel.textContent = "No file chosen";
         fileSizeLabel.textContent = "—";
-        statusText.textContent = statusMessage || "Waiting for image";
-        predictionOutput.innerHTML = `<p class="disclaimer">${noteMessage || "No image selected."}</p>`;
+        showMessage("Pilih atau ambil foto makanan terlebih dahulu.", statusMessage);
         return;
       }
 
@@ -215,181 +230,248 @@
       emptyPreview.style.display = "none";
       fileNameLabel.textContent = selectedFile.name;
       fileSizeLabel.textContent = `${(selectedFile.size / 1024).toFixed(1)} KB`;
-      statusText.textContent = statusMessage || "Image loaded";
-      predictionOutput.innerHTML =
-        `<p class="disclaimer">${noteMessage || `Ready to analyze: <strong>${selectedFile.name}</strong>`}</p>`;
+      showMessage(`Foto ${selectedFile.name} siap dianalisis.`, statusMessage);
     }
 
     foodInput.addEventListener("change", () => {
       stopCameraStream();
-      const file = foodInput.files && foodInput.files[0] ? foodInput.files[0] : null;
-      if (!file) {
-        setPreviewFile(null, "Waiting for image", "No image selected.");
-        return;
+      const file = foodInput.files?.[0] || null;
+      if (!file) return setPreviewFile(null, "Waiting for image");
+      if (!file.type.startsWith("image/")) {
+        foodInput.value = "";
+        return setPreviewFile(null, "Invalid file", "File harus berupa gambar.");
       }
-      setPreviewFile(
-        file,
-        "Image loaded",
-        `Ready to analyze: <strong>${file.name}</strong>`
-      );
+      setPreviewFile(file);
     });
 
     openCamBtn.addEventListener("click", async () => {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        statusText.textContent = "Live camera blocked on HTTP";
-        predictionOutput.innerHTML =
-          `<p class="disclaimer">Browser blocked live camera stream on non-HTTPS local Wi-Fi. Use Choose File above instead.</p>`;
+      if (!navigator.mediaDevices?.getUserMedia) {
+        showMessage("Browser tidak menyediakan akses kamera. Gunakan Choose File atau akses halaman melalui localhost/HTTPS.", "Camera unavailable");
         return;
       }
 
       try {
+        openCamBtn.disabled = true;
         cameraStream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: "environment" } },
-          audio: false,
+          audio: false
         });
         cameraVideo.srcObject = cameraStream;
+        await cameraVideo.play();
         cameraVideo.style.display = "block";
-        emptyPreview.style.display = "none";
         previewImg.style.display = "none";
+        emptyPreview.style.display = "none";
         snapBtn.style.display = "inline-flex";
         closeCamBtn.style.display = "inline-flex";
         statusText.textContent = "Camera active";
-      } catch (err) {
-        statusText.textContent = "Camera unavailable";
-        predictionOutput.innerHTML =
-          `<p class="disclaimer">Cannot start live camera (${err.message}). If you open via HTTP IP, use Choose File instead.</p>`;
+      } catch (error) {
+        stopCameraStream();
+        showMessage(`Kamera tidak dapat dibuka: ${error.message}`, "Camera unavailable");
       }
     });
 
     snapBtn.addEventListener("click", () => {
-      if (!cameraStream) return;
+      if (!cameraStream || !cameraVideo.videoWidth) {
+        showMessage("Tunggu sampai kamera siap, lalu ambil foto kembali.", "Camera not ready");
+        return;
+      }
 
-      const width = cameraVideo.videoWidth || 640;
-      const height = cameraVideo.videoHeight || 480;
-      captureCanvas.width = width;
-      captureCanvas.height = height;
-
-      const ctx = captureCanvas.getContext("2d");
-      ctx.drawImage(cameraVideo, 0, 0, width, height);
+      captureCanvas.width = cameraVideo.videoWidth;
+      captureCanvas.height = cameraVideo.videoHeight;
+      const context = captureCanvas.getContext("2d");
+      context.drawImage(cameraVideo, 0, 0, captureCanvas.width, captureCanvas.height);
 
       captureCanvas.toBlob((blob) => {
-        if (!blob) return;
+        if (!blob) {
+          showMessage("Gagal mengambil foto dari kamera.", "Capture failed");
+          return;
+        }
         const capturedFile = new File([blob], `nutrisnap-${Date.now()}.jpg`, {
           type: "image/jpeg",
+          lastModified: Date.now()
         });
         stopCameraStream();
-        setPreviewFile(
-          capturedFile,
-          "Photo captured",
-          `Ready to analyze captured photo: <strong>${capturedFile.name}</strong>`
-        );
-      }, "image/jpeg", 0.9);
+        setPreviewFile(capturedFile, "Photo captured");
+      }, "image/jpeg", 0.92);
     });
 
     closeCamBtn.addEventListener("click", () => {
       stopCameraStream();
-      if (!selectedFile) {
-        emptyPreview.style.display = "block";
-        statusText.textContent = "Waiting for image";
-      } else {
+      if (selectedFile) {
         previewImg.style.display = "block";
         statusText.textContent = "Image loaded";
+      } else {
+        emptyPreview.style.display = "block";
+        statusText.textContent = "Waiting for image";
       }
     });
 
+    function formatConfidence(value) {
+      if (value === null || value === undefined || value === "") return null;
+      const n = Number(value);
+      if (!Number.isFinite(n)) return null;
+      return `${(n <= 1 ? n * 100 : n).toFixed(2)}%`;
+    }
+
+    function renderPrediction(dish, confidenceText, classProbabilities) {
+      predictionOutput.replaceChildren();
+      const wrapper = document.createElement("div");
+      wrapper.className = "detected-grid";
+
+      const left = document.createElement("div");
+      const title = document.createElement("h3");
+      title.className = "dish-name";
+      title.style.fontSize = "18px";
+      title.textContent = dish.name;
+
+      const desc = document.createElement("p");
+      desc.className = "dish-desc";
+      desc.textContent = "Hasil klasifikasi dari model machine learning NutriSnap.";
+
+      const chips = document.createElement("div");
+      chips.className = "chips";
+      const dishChip = document.createElement("span");
+      dishChip.className = "chip";
+      dishChip.textContent = `Kelas: ${dish.name}`;
+      chips.appendChild(dishChip);
+
+      if (confidenceText) {
+        const confChip = document.createElement("span");
+        confChip.className = "chip";
+        confChip.textContent = `Confidence: ${confidenceText}`;
+        chips.appendChild(confChip);
+      } else {
+        const confChip = document.createElement("span");
+        confChip.className = "chip";
+        confChip.textContent = "Confidence: tidak tersedia dari API";
+        chips.appendChild(confChip);
+      }
+      left.append(title, desc, chips);
+
+      const right = document.createElement("div");
+      right.className = "macros-grid";
+      [
+        ["Protein", `${dish.protein} g`],
+        ["Kalori", `${dish.calories} kkal`],
+        ["Karbohidrat", `${dish.carbs} g`]
+      ].forEach(([label, value]) => {
+        const box = document.createElement("div");
+        box.className = "macro-box";
+        const span = document.createElement("span");
+        span.textContent = label;
+        const strong = document.createElement("strong");
+        strong.textContent = value;
+        box.append(span, strong);
+        right.appendChild(box);
+      });
+
+      wrapper.append(left, right);
+      predictionOutput.appendChild(wrapper);
+
+      if (classProbabilities && typeof classProbabilities === "object") {
+        const probabilityNote = document.createElement("p");
+        probabilityNote.className = "section-note";
+        const entries = Object.entries(classProbabilities)
+          .map(([key, value]) => `${key}: ${formatConfidence(value) || "N/A"}`);
+        probabilityNote.textContent = `Probabilitas kelas — ${entries.join(" | ")}`;
+        probabilityNote.style.marginTop = "12px";
+        predictionOutput.appendChild(probabilityNote);
+      }
+    }
+
     predictBtn.addEventListener("click", async () => {
       if (!selectedFile) {
-        statusText.textContent = "No image selected";
-        predictionOutput.innerHTML = `<p class="disclaimer">Please capture or select a food photo first.</p>`;
+        showMessage("Ambil foto atau pilih gambar terlebih dahulu.", "No image selected");
         return;
       }
 
       const formData = new FormData();
-      formData.append("image", selectedFile);
+      // Contract FastAPI NutriSnap: multipart field is named "file".
+      formData.append("file", selectedFile, selectedFile.name);
 
-      statusText.textContent = "Analyzing...";
-      confidenceBadge.textContent = "Processing";
       predictBtn.disabled = true;
+      confidenceBadge.textContent = "Processing";
+      statusText.textContent = "Mengirim foto ke model...";
 
       try {
-        const response = await fetch(`${API_URL}/predict`, {
+        const response = await fetch(PREDICTION_ENDPOINT, {
           method: "POST",
-          body: formData,
+          body: formData
         });
 
-        const data = await response.json();
-
-        if (!response.ok || data.error) {
-          statusText.textContent = "Error";
-          confidenceBadge.textContent = "Failed";
-          predictionOutput.innerHTML = `<p class="disclaimer">${data.error || `Request failed (${response.status}).`}</p>`;
-          return;
+        let payload;
+        try {
+          payload = await response.json();
+        } catch {
+          throw new Error(`Backend mengembalikan respons yang bukan JSON (HTTP ${response.status}).`);
         }
 
-        const dishName = data.dish ?? "Unknown Dish";
-        const rawConfidence = Number(data.confidence);
-        const confVal = Number.isFinite(rawConfidence) ? `${rawConfidence}%` : "N/A";
-        const barWidth = Number.isFinite(rawConfidence) ? Math.min(100, Math.max(0, rawConfidence)) : 0;
+        if (!response.ok || payload?.success === false) {
+          throw new Error(getApiErrorMessage(payload, `Permintaan gagal (HTTP ${response.status}).`));
+        }
 
-        const calories = data.nutrition?.calories ?? data.calories ?? "—";
-        const protein = data.nutrition?.protein ?? data.protein ?? "—";
-        const carbs = data.nutrition?.carbs ?? data.carbs ?? "—";
+        const dishKey = normalizePredictionClass(payload?.prediction);
+        if (!dishKey || !DISHES[dishKey]) {
+          throw new Error(`Backend mengembalikan kelas yang tidak dikenali: ${payload?.prediction ?? "(kosong)"}`);
+        }
 
+        const dish = DISHES[dishKey];
+        const confidenceText = formatConfidence(payload?.confidence);
+        const imageId = `scan-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+        // Save original image in IndexedDB; keep only a small reference in localStorage.
+        await saveDetectionImage(imageId, selectedFile);
+
+        const detection = {
+          ...dish,
+          fileName: selectedFile.name,
+          image: null,
+          imageId,
+          confidence: confidenceText || "Tidak tersedia",
+          confidenceValue: payload?.confidence ?? null,
+          classProbabilities: payload?.class_probabilities ?? null,
+          prediction: payload.prediction,
+          detectedAt: new Date().toISOString(),
+          source: "backend"
+        };
+
+        setDetectionState(detection);
+        addHistoryItem(dish);
+
+        confidenceBadge.textContent = confidenceText ? `Confidence: ${confidenceText}` : "Prediction complete";
         statusText.textContent = "Prediction complete";
-        confidenceBadge.textContent = `Confidence: ${confVal}`;
-
-        predictionOutput.innerHTML = `
-          <div class="detected-grid">
-            <div>
-              <h3 class="dish-name" style="font-size: 18px;">${dishName}</h3>
-              <p class="dish-desc">Predicted via classical computer vision pipeline.</p>
-              <div class="progress-track">
-                <div class="progress-fill" style="width: ${barWidth}%;"></div>
-              </div>
-              <div class="chips">
-                <span class="chip">Dish: ${dishName}</span>
-                <span class="chip">Confidence: ${confVal}</span>
-              </div>
-            </div>
-            <div class="macros-grid">
-              <div class="macro-box">
-                <span>Calories</span>
-                <strong>${calories}</strong>
-              </div>
-              <div class="macro-box">
-                <span>Protein</span>
-                <strong>${protein}</strong>
-              </div>
-              <div class="macro-box">
-                <span>Carbs</span>
-                <strong>${carbs}</strong>
-              </div>
-            </div>
-          </div>
-        `;
-      } catch (err) {
-        statusText.textContent = "Connection error";
-        confidenceBadge.textContent = "Offline";
-        predictionOutput.innerHTML = `<p class="disclaimer">Could not reach backend at ${API_URL}: ${err.message}</p>`;
+        renderPrediction(dish, confidenceText, payload?.class_probabilities);
+        const goToDescription = document.createElement("button");
+        goToDescription.type = "button";
+        goToDescription.className = "btn-dark";
+        goToDescription.style.marginTop = "14px";
+        goToDescription.textContent = "Lihat Detail Nutrisi";
+        goToDescription.addEventListener("click", () => {
+          window.location.href = "description.html";
+        });
+        predictionOutput.appendChild(goToDescription);
+      } catch (error) {
+        confidenceBadge.textContent = "Failed";
+        showMessage(error.message || "Terjadi kesalahan saat menghubungi backend.", "Prediction failed");
       } finally {
         predictBtn.disabled = false;
       }
     });
 
-    document.querySelectorAll("[data-sample]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const key = btn.getAttribute("data-sample");
-        document.querySelectorAll("[data-sample]").forEach((b) => b.classList.remove("selected"));
-        btn.classList.add("selected");
-        if (typeof applySample === "function") {
-          applySample(key);
-        }
+    // Preset buttons are deliberately not auto-triggered; real inference must come from an image.
+    document.querySelectorAll("[data-sample]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const key = button.dataset.sample;
+        const dish = DISHES[key];
+        if (!dish) return;
+        document.querySelectorAll("[data-sample]").forEach((item) => item.classList.remove("selected"));
+        button.classList.add("selected");
+        showMessage(`Preset ${dish.name} hanya untuk referensi UI. Gunakan foto untuk menjalankan prediksi backend.`, "Sample selected");
       });
     });
 
-    if (typeof applySample === "function") {
-      applySample("sate-ayam");
-    }
+    predictBtn.disabled = true;
+    checkApi();
   </script>
 </body>
 </html>
